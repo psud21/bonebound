@@ -11,7 +11,7 @@ import { ELITES } from '../content/elites';
 import { enemyMaxHp } from '../systems/descent';
 
 /** Bump this and add a migration in migrations.ts whenever the save shape changes. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type BuyAmount = 1 | 10 | 100 | 'max';
 
@@ -66,7 +66,18 @@ export interface LogEntry {
   text: string;
 }
 
+export type Formation = 'march' | 'harvest' | 'siege';
+export interface RunRecord {
+  floor: number;
+  seconds: number;
+  reward: number;
+  kind: 'Rebirth' | 'Ascension';
+}
+
 export interface GameState {
+  formation: Formation;
+  trophies: number[];
+  runs: RunRecord[];
   version: number;
   meta: {
     createdAt: number;
@@ -105,6 +116,8 @@ export interface GameState {
   events: {
     /** Seconds until the next Wandering Soul appears. */
     soulCooldown: number;
+    courierCooldown: number;
+    courierTime: number;
     soul: SoulState | null;
     /** Seconds left on each active buff. */
     buffs: Partial<Record<BuffId, number>>;
@@ -207,6 +220,9 @@ export interface GameState {
 export function createInitialState(now: number = Date.now(), seed: number = randomSeed()): GameState {
   return {
     version: SAVE_VERSION,
+    formation: 'march',
+    trophies: [],
+    runs: [],
     meta: { createdAt: now, lastActiveAt: now, lastSavedAt: 0, playTimeSeconds: 0 },
     rng: createRng(seed),
     resources: { bones: new Decimal(0), corpses: 0 },
@@ -229,7 +245,7 @@ export function createInitialState(now: number = Date.now(), seed: number = rand
       autoAdvance: true,
       bossTimeLeft: BALANCE.BOSS_TIMER_SECONDS,
     },
-    events: { soulCooldown: BALANCE.SOUL_MIN_DELAY, soul: null, buffs: {} },
+    events: { courierCooldown: 120, courierTime: 0, soulCooldown: BALANCE.SOUL_MIN_DELAY, soul: null, buffs: {} },
     loot: { nextId: 1, inventory: [], equipped: {}, dust: 0, autoSalvage: 'none', unseen: 0, gems: {} },
     rift: { keys: 0, active: false, timeLeft: 0, depth: 1, enemyHp: new Decimal(1), best: 0 },
     magic: { essence: 0, cooldowns: {}, autoCast: false, schools: Object.fromEntries(SCHOOL_IDS.map((id) => [id, { level: 0, xp: 0 }])) as Record<SchoolId, { level: number; xp: number }> },

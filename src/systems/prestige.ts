@@ -128,6 +128,7 @@ export function rebirth(state: GameState, now: number = Date.now()): number {
   const gained = pendingShards(state);
   if (gained <= 0) return 0;
   const depth = state.descent.maxFloor;
+  recordRun(state, 'Rebirth', gained);
   resetRun(state, now);
 
   const p = state.prestige;
@@ -155,6 +156,7 @@ export function ascend(state: GameState, now: number = Date.now()): number {
   if (!canAscend(state)) return 0;
   const gained = pendingDread(state);
   const depth = state.descent.maxFloor;
+  recordRun(state, 'Ascension', gained);
   resetRun(state, now);
   const p = state.prestige;
   p.bestFloor = Math.max(p.bestFloor, depth);
@@ -179,6 +181,14 @@ export function ascend(state: GameState, now: number = Date.now()): number {
   return gained;
 }
 
+
+function recordRun(state: GameState, kind: 'Rebirth' | 'Ascension', reward: number) {
+  state.runs.unshift({
+    kind, reward, floor: state.descent.maxFloor,
+    seconds: Math.max(0, state.meta.playTimeSeconds - state.prestige.runStartedAt),
+  });
+  state.runs.length = Math.min(5, state.runs.length);
+}
 
 /** Resets everything that belongs to a single run. */
 function resetRun(state: GameState, now: number): void {
@@ -234,4 +244,3 @@ export function autoBuy(state: GameState): number {
 export function shardPreview(floors: readonly number[]): { floor: number; shards: number }[] {
   return floors.map((floor) => ({ floor, shards: shardsForFloor(floor) }));
 }
-

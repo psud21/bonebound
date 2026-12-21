@@ -1,3 +1,4 @@
+import { formatNumber } from '../engine/format';
 import { Decimal } from '../engine/bignum';
 import { nextFloat, weightedPick } from '../engine/rng';
 import type { GameState } from '../engine/state';
@@ -46,6 +47,16 @@ export function updateEvents(state: GameState, dt: number, offline: boolean): vo
   }
 
   if (offline || !soulsUnlocked(state)) return;
+  // The courier competes for attention only while the player is present.
+  if (ev.courierTime > 0) {
+    ev.courierTime = Math.max(0, ev.courierTime - dt);
+  } else if (!state.rift.active && !ev.soul) {
+    ev.courierCooldown -= dt;
+    if (ev.courierCooldown <= 0) {
+      ev.courierTime = 12;
+      ev.courierCooldown = 180 + nextFloat(state.rng) * 180;
+    }
+  }
 
   if (ev.soul) {
     ev.soul.timeLeft -= dt;
@@ -106,6 +117,19 @@ export function catchSoul(state: GameState, forced?: SoulReward): SoulOutcome | 
   }
   addLog(state, 'event', message);
   return { reward, message };
+}
+
+/** A fleeing courier drops a cache worth half a minute of production plus Bone Dust. */
+export function interceptCourier(state: GameState): string | null {
+  if (state.events.courierTime <= 0) return null;
+  state.events.courierTime = 0;
+  const dust = Math.max(1, Math.floor(state.descent.maxFloor / 10));
+  const bones = Decimal.max(30, totalIncome(state).mul(30));
+  addBones(state, bones);
+  state.loot.dust += dust;
+  const message = `Grave courier caught! +${formatNumber(bones, state.settings.notation)} Bones and +${dust} Bone Dust.`;
+  addLog(state, 'loot', message);
+  return message;
 }
 
 function showerAmount(state: GameState): Decimal {

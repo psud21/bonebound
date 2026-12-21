@@ -62,7 +62,7 @@
   }
 </script>
 
-<details class="panel debug">
+<details open class="panel debug">
   <summary>Settings, saves &amp; stats</summary>
   <div class="debug-grid">
     <div>

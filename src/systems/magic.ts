@@ -26,9 +26,9 @@ import { damageRift, riftEnemyHp } from './rifts';
 import type { Decimal } from '../engine/bignum';
 
 /** Spell damage goes wherever the army is fighting: the Rift if one is open. */
-function strike(state: GameState, amount: Decimal): void {
+function strike(state: GameState, amount: Decimal, floorCap?: number): void {
   if (state.rift.active) damageRift(state, amount);
-  else dealDamage(state, amount);
+  else dealDamage(state, amount, { floorCap });
 }
 import { SCHOOL_IDS } from '../content/spells';
 import { addBones } from './resources';
@@ -166,7 +166,7 @@ function sacrifice(state: GameState, percent: number): void {
 }
 
 /** Casts a spell. Returns false if it isn't ready. */
-export function castSpell(state: GameState, id: SpellId): boolean {
+export function castSpell(state: GameState, id: SpellId, floorCap?: number): boolean {
   if (!spellReady(state, id)) return false;
   const spell = SPELLS_BY_ID[id];
   const cost = spellCost(state, id);
@@ -178,7 +178,7 @@ export function castSpell(state: GameState, id: SpellId): boolean {
   const e = spell.effect;
   switch (e.kind) {
     case 'burst':
-      strike(state, armyDps(state, !state.rift.active && onBossFloor(state)).mul(e.seconds * power));
+      strike(state, armyDps(state, !state.rift.active && onBossFloor(state)).mul(e.seconds * power), floorCap);
       break;
     case 'buff':
       applyBuff(state, e.buff);
@@ -196,14 +196,14 @@ export function castSpell(state: GameState, id: SpellId): boolean {
       }
       const percent = Math.min(100, (onBossFloor(state) ? e.guardian : e.normal) * power);
       const amount = enemyMaxHp(state.descent.floor).mul(percent / 100);
-      dealDamage(state, amount.lt(state.descent.enemyHp) ? amount : state.descent.enemyHp);
+      dealDamage(state, amount.lt(state.descent.enemyHp) ? amount : state.descent.enemyHp, { floorCap });
       break;
     }
     case 'income':
       addBones(state, totalIncome(state).mul(e.seconds * power));
       break;
     case 'drain':
-      strike(state, armyDps(state, !state.rift.active && onBossFloor(state)).mul(e.seconds * power));
+      strike(state, armyDps(state, !state.rift.active && onBossFloor(state)).mul(e.seconds * power), floorCap);
       state.magic.essence = Math.min(essenceMax(state), state.magic.essence + e.essence * power);
       break;
   }
@@ -238,7 +238,7 @@ export function buffSeconds(buff: SpellBuff): number {
 }
 
 /** Regenerates Essence, counts down cooldowns and auto-casts if enabled. */
-export function updateMagic(state: GameState, dt: number): void {
+export function updateMagic(state: GameState, dt: number, floorCap?: number): void {
   if (!magicUnlocked(state)) return;
   const m = state.magic;
   m.essence = Math.min(essenceMax(state), m.essence + essenceRegen(state) * dt);
@@ -248,6 +248,6 @@ export function updateMagic(state: GameState, dt: number): void {
     else delete m.cooldowns[id];
   }
   if (autoCastEnabled(state)) {
-    for (const id of CAST_ORDER) castSpell(state, id);
+    for (const id of CAST_ORDER) castSpell(state, id, floorCap);
   }
 }

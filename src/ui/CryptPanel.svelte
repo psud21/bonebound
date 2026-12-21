@@ -27,15 +27,12 @@
 </script>
 
 <div class="crypt" class:crypt-sealed={!view.cryptUnlocked}>
+  <div class="cemetery" style:background-image={'url("./art/world-8.webp")'} aria-hidden="true"></div>
   {#if !view.cryptUnlocked}
     <p class="locked"><Icon name="padlock" size={14} /> Sealed. {view.cryptUnlock.text} to open it.</p>
     <span class="req-bar"><span style:width={`${view.cryptUnlock.ratio * 100}%`}></span></span>
-    <ul class="crypt-preview">
-      {#each view.graveworks as g (g.id)}
-        <li><Icon name={g.icon} size={22} /> {g.status === 'hidden' ? '???' : g.name}</li>
-      {/each}
-    </ul>
-    <p class="muted small">Graveworks produce Bones on their own, and grow stronger the deeper you descend.</p>
+
+    <p class="muted small">Work the graves for Bones. Hire a Lich Warden to keep them running.</p>
   {:else}
     <div class="stat-line">Depth bonus <strong>×{view.depthBonus}</strong> <span class="muted">· grows as you descend</span></div>
     <ul class="rows">
@@ -47,10 +44,10 @@
             </span>
             <span class="row-main">
               <span class="row-head">
-                <span class="row-name">{g.status === 'hidden' ? '???' : g.name}</span>
+                <span class="row-name">{g.name}</span>
                 {#if g.status === 'open'}<span class="row-owned">{g.owned}</span>{:else}<Icon name="padlock" size={16} class="lock-icon" />{/if}
               </span>
-              <span class="row-desc">{g.status === 'hidden' ? 'Not yet discovered.' : g.description}</span>
+              <span class="row-desc">{g.description}</span>
             </span>
           </div>
 
@@ -77,7 +74,7 @@
 
             <div class="gw-actions">
               <button disabled={!g.affordable} onclick={() => onBuy(g.id)} data-testid={`buy-${g.id}`}>
-                Build{g.buyCount > 1 ? ` ${g.buyCount}` : ''} · <Icon name="crossed-bones" size={12} /> {g.cost}
+                Build{g.buyCount > 1 ? ` ${g.buyCount}` : ''} · <Icon name="crossed-bones" size={12} /> {g.cost} {g.eta}
               </button>
               {#if g.wardenVisible}
                 <button

@@ -315,7 +315,12 @@ export function runSimulation(partial: Partial<SimOptions> = {}): SimResult {
 
     clickDebt += opts.clicksPerSecond * opts.dt;
     while (clickDebt >= 1) {
-      siphon(state);
+      const first = state.stats.totalKills === 0;
+      const hit = siphon(state);
+      if (first && hit.kills > 0) {
+        mark('First Skeleton Warrior', t);
+        mark('First Bony Knuckles', t);
+      }
       clickDebt -= 1;
     }
 
@@ -447,4 +452,3 @@ export function samplesToCsv(samples: readonly SimSample[]): string {
   );
   return [header, ...rows].join('\n') + '\n';
 }
-

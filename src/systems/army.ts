@@ -58,7 +58,9 @@ export function unitDps(state: GameState, id: string, vsBoss = false): Decimal {
   const boss = vsBoss
     ? (m.bossDamageMult ?? 1) * bossDamageMultiplier(state) * holyMultiplier(state, m.holyPierce === true)
     : normalDamageMultiplier(state);
-  return new Decimal(m.baseDps).mul(minionMultiplier(state, id) * boss);
+  const formation = state.formation === 'harvest' ? 0.85 :
+    state.formation === 'siege' ? (vsBoss ? 1.25 : 0.8) : 1;
+  return new Decimal(m.baseDps).mul(minionMultiplier(state, id) * boss * formation);
 }
 
 export function minionDps(state: GameState, id: string, vsBoss = false): Decimal {

@@ -5,6 +5,7 @@ import '@fontsource/eb-garamond/latin-400.css';
 import '@fontsource/eb-garamond/latin-400-italic.css';
 import './app.css';
 import './panels.css';
+import './descent.css';
 import App from './App.svelte';
 import { GameRuntime } from './game';
 import { startRenderClock } from './ui/frame.svelte';
@@ -18,17 +19,14 @@ function getStorage(): Storage | null {
   }
 }
 
-/** Falls back to in-memory storage when localStorage is blocked (private mode, etc.). */
-function memoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
-  const map = new Map<string, string>();
-  return {
-    getItem: (k) => map.get(k) ?? null,
-    setItem: (k, v) => void map.set(k, v),
-    removeItem: (k) => void map.delete(k),
-  };
-}
-
-const runtime = new GameRuntime(getStorage() ?? memoryStorage());
+// Keep play and export available, but never report a temporary save as durable.
+const storage = getStorage();
+const runtime = new GameRuntime(storage ?? {
+  getItem: () => null,
+  setItem: () => { throw new Error('Browser storage is blocked.'); },
+  removeItem: () => {},
+});
+runtime.saveFailed = !storage;
 runtime.boot();
 startRenderClock();
 initAudio();

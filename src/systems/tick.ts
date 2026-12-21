@@ -39,7 +39,7 @@ export function update(state: GameState, dt: number, ctx: TickContext = {}): voi
   }
 
   updateEvents(state, dt, offline);
-  updateMagic(state, dt);
+  updateMagic(state, dt, ctx.floorCap);
   autoBuy(state);
   checkUnlocks(state);
   checkFeats(state);

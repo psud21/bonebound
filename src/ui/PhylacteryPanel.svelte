@@ -42,6 +42,18 @@
 </script>
 
 <div class="phylactery">
+  {#if view.runs.length}
+    <h3>Run comparison</h3>
+    <table class="history">
+      <thead><tr><th>Run</th><th>Floor</th><th>Active</th><th>Reward</th></tr></thead>
+      <tbody>
+        <tr><th>Now</th><td>{p.maxFloor}</td><td>{p.runTime}</td><td>{p.gain} shards</td></tr>
+        {#each view.runs as run, i}
+          <tr><th>{i === 0 ? 'Last' : i+1 + ' ago'}</th><td>{run.floor}</td><td>{run.time}</td><td>{run.reward} {run.kind === 'Rebirth' ? 'shards' : 'Dread'}</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
   <div class="shard-summary">
     <span class="shard-icon"><Icon name="soul-vessel" size={40} /></span>
     <span>

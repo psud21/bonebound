@@ -34,10 +34,10 @@ describe('progress previews', () => {
     expect(ids).toContain('crypt');
   });
 
-  it('previews the next two locked minions by name and hides the rest', () => {
+  it('previews just the next locked minion and omits hidden rows', () => {
     const s = createInitialState(0, 1);
     const statuses = buildView(s).minions.map((m) => m.status);
-    expect(statuses).toEqual(['open', 'preview', 'preview', 'hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'hidden', 'hidden']);
+    expect(statuses).toEqual(['open', 'preview']);
     s.stats.lifetimeBones = D(1e14);
     // Everything opens except the Dracolich, which waits for the Drowned King.
     const after = buildView(s).minions;

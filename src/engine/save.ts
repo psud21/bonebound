@@ -1,5 +1,5 @@
 import { fromJson, mergeDefaults, toJson } from './serialize';
-import { migrate, type RawSave } from './migrations';
+import { migrate, SaveVersionError, type RawSave } from './migrations';
 import { createInitialState, type BuyAmount, type GameState, type Item, type ItemAffix } from './state';
 import { EQUIP_SLOTS, ITEM_KINDS, RARITIES, SETS_BY_ID, kindForSlot, type EquipSlot, type ItemKind, type Rarity } from '../content/loot';
 import { FEATS_BY_ID } from '../content/achievements';
@@ -65,6 +65,16 @@ const NOTATIONS: readonly Notation[] = ['short', 'scientific', 'engineering'];
 
 /** Fixes fields that mergeDefaults can't check by type alone (unions, ranges). */
 function sanitize(state: GameState, raw: RawSave): GameState {
+  if (!['march', 'harvest', 'siege'].includes(state.formation)) state.formation = 'march';
+  state.trophies = Array.isArray(state.trophies)
+    ? [...new Set(state.trophies.filter(f => Number.isSafeInteger(f) && f > 0 && f % 10 === 0))]
+    : [];
+  state.runs = Array.isArray(state.runs) ? state.runs.filter(r => r &&
+    (r.kind === 'Rebirth' || r.kind === 'Ascension') &&
+    Number.isSafeInteger(r.floor) && r.floor > 0 && Number.isFinite(r.seconds) && r.seconds >= 0 &&
+    Number.isFinite(r.reward) && r.reward >= 0).slice(0, 5) : [];
+  state.events.courierTime = Math.min(12, cleanAmount(state.events.courierTime));
+  state.events.courierCooldown = Math.min(360, cleanAmount(state.events.courierCooldown));
   const rawSettings = (raw.settings ?? {}) as Record<string, unknown>;
   const buy = rawSettings.buyAmount as BuyAmount;
   state.settings.buyAmount = BUY_AMOUNTS.includes(buy) ? buy : 1;
@@ -300,12 +310,22 @@ export class SaveStore {
 
   /** Writes the save, keeping the previous one as a backup. Returns false if storage failed. */
   save(state: GameState, now: number = Date.now()): boolean {
-    state.meta.lastSavedAt = now;
     try {
-      const encoded = encodeSave(state);
+      const encoded = encodeSave({ ...state, meta: { ...state.meta, lastSavedAt: now } });
       const previous = this.storage.getItem(SAVE_KEY);
-      if (previous) this.storage.setItem(BACKUP_KEY, previous);
+      if (previous) {
+        // A damaged primary must never displace a recoverable backup.
+        let valid = false;
+        try {
+          decodeSave(previous);
+          valid = true;
+        } catch (err) {
+          if (err instanceof SaveVersionError) return false;
+        }
+        if (valid) this.storage.setItem(BACKUP_KEY, previous);
+      }
       this.storage.setItem(SAVE_KEY, encoded);
+      state.meta.lastSavedAt = now;
       return true;
     } catch {
       return false;

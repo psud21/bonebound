@@ -142,6 +142,7 @@ export function dealDamage(state: GameState, amount: Decimal, options: DamageOpt
       state.stats.bossesDefeated += kills;
       result.bossesDefeated += kills;
       if (canAdvance) {
+        if (!state.trophies.includes(floor)) state.trophies.push(floor);
         // A guardian's first fall this run leaves Lore behind.
         if (floor >= d.maxFloor) {
           gainLore(state, guardianLore(floor));

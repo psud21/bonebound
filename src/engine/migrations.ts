@@ -28,6 +28,16 @@ export const MIGRATIONS: Readonly<Record<number, (save: RawSave) => RawSave>> = 
     const tutorial = { seen: ['siphon', 'firstMinion', 'crypt', 'startCycle', 'bulkBuy'] };
     return { ...s, tutorial };
   },
+  // v6 → v7: remember known victories. Old saves only recorded depth, so
+  // avoid crediting the current (possibly unbeaten) guardian.
+  6: (s) => {
+    const prestige = s.prestige as { bestFloor?: number } | undefined;
+    const descent = s.descent as { maxFloor?: number } | undefined;
+    const best = Math.max(prestige?.bestFloor ?? 1, descent?.maxFloor ?? 1);
+    const trophies = [];
+    for (let floor = 10; floor < best && floor <= 700; floor += 10) trophies.push(floor);
+    return { ...s, trophies, formation: 'march', runs: [] };
+  },
 };
 
 export class SaveVersionError extends Error {}
