@@ -19,17 +19,13 @@
     </ul>
   {/if}
 
-  <h3>Sealed</h3>
-  <ul class="sealed">
-    {#each view.sealed as s (s.name)}
-      <li title="Coming in a future update">
-        <span class="sealed-icon"><Icon name={s.icon} size={22} /></span>
-        <span>
-          <span class="sealed-name">{s.name}</span>
-          <span class="sealed-hint">{s.hint}</span>
-        </span>
-      </li>
-    {/each}
-  </ul>
-  <p class="muted small">Sealed features arrive in future updates.</p>
+  {#if view.floor <= 10 && !view.trophies.length}
+    <div class="first-reward">
+      <Icon name="knapsack" size={32} />
+      <div><strong>Defeat Morrow</strong><br />Claim your first relic on floor 10.</div>
+    </div>
+    <p class="epitaph">He kept the graves. Now he keeps the gate.</p>
+  {:else}
+    <p class="muted">Deepest ever · {view.phylactery.bestFloor}</p>
+  {/if}
 </section>

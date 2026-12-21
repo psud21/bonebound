@@ -1,15 +1,15 @@
-import type { Decimal } from '../engine/bignum';
+import { Decimal } from '../engine/bignum';
 import { formatDuration, formatNumber } from '../engine/format';
 import type { BuyAmount, GameState, LogEntry } from '../engine/state';
 import { BUFFS, type BuffId } from '../content/events';
 import { GRAVEWORKS, GRAVEWORKS_BY_ID, GRAVEWORKS_MILESTONES } from '../content/graveworks';
 import { bossFor, foeFor, isBossFloor, layerForFloor } from '../content/layers';
 import { MINIONS, MINIONS_BY_ID, MINION_MILESTONES } from '../content/minions';
-import { SEALED_FEATURES } from '../content/roadmap';
 import { UNLOCKS } from '../content/story';
 import type { UpgradeDef } from '../content/upgrades';
 import { armyDps, minionDps, minionVisible, ownedCount, purchaseCost, purchaseCount, unitDps } from '../systems/army';
 import {
+  cryptIncome,
   cycleSeconds,
   graveworksOwned,
   graveworksPurchaseCost,
@@ -20,7 +20,7 @@ import {
 } from '../systems/crypt';
 import { enemyMaxHp, killsForFloor } from '../systems/descent';
 import { totalIncome } from '../systems/income';
-import { bossTimerSeconds, depthBonus, nextMilestone } from '../systems/modifiers';
+import { bossTimerSeconds, depthBonus, guardianShred, milestonesReached, nextMilestone } from '../systems/modifiers';
 import { describeCondition, upcomingUnlocks, upcomingUpgrades } from '../systems/progress';
 import { clickDamage } from '../systems/siphon';
 import { availableUpgrades } from '../systems/upgrades';
@@ -44,8 +44,7 @@ import { hazardFactor, regenRate } from '../systems/hazards';
 import { layerNumber } from '../content/layers';
 import { hasPact } from '../systems/prestige';
 
-/** How many locked items are previewed by name before the rest show as "???". */
-const PREVIEW_LOCKED = 2;
+const PREVIEW_LOCKED = 1;
 
 export function upgradeIcon(def: UpgradeDef): IconName {
   const e = def.effects[0];
@@ -84,6 +83,14 @@ export function buildView(state: GameState) {
   const maxHp = enemyMaxHp(d.floor);
   const foe = foeFor(d.floor, d.killsOnFloor);
 
+  const income = totalIncome(state);
+  const eta = (cost: Decimal) => {
+    if (bones.gte(cost) || income.lte(0) || state.rift.active) return '';
+    const seconds = Math.ceil(cost.sub(bones).div(income).toNumber());
+    return seconds > 86400 ? '>1d' : '~' + formatDuration(seconds);
+  };
+  const vsGuardian = boss && !state.rift.active;
+  const currentDps = armyDps(state, vsGuardian);
   let lockedShown = 0;
   const minions = MINIONS.map((m) => {
     const owned = ownedCount(state, m.id);
@@ -93,15 +100,24 @@ export function buildView(state: GameState) {
     const shownCount = Math.max(1, count);
     const cost = purchaseCost(state, m.id, shownCount);
     const unlockAt = m.baseCost * 0.4;
+    // Project a purchase on a shallow copy so milestone jumps and Death
+    // Knight bonuses are included without ever mutating the real army.
+    const minions = { ...state.army.minions, [m.id]: { owned: owned + shownCount } };
+    const projected = { ...state, army: { ...state.army, minions } };
+    const rank = milestonesReached(owned, MINION_MILESTONES);
     const sealed = !minionAvailable(state, m.id);
     const deepest = Math.max(state.prestige.bestFloor, d.maxFloor);
     return {
       id: m.id,
       icon: m.icon,
       name: m.name,
+      rank,
+      promotion: rank >= 4 ? 'Ascendant' : rank >= 2 ? 'Exalted' : rank >= 1 ? 'Veteran' : '',
+      dpsGain: revealed ? fmt(armyDps(projected, vsGuardian).sub(currentDps)) : '',
+      eta: eta(cost),
       description: m.description,
       trait: m.trait ?? null,
-      /** 'open' = buyable row, 'preview' = locked but named, 'hidden' = "???". */
+      /** Reveal one upcoming unit beyond the purchasable roster. */
       status: revealed ? ('open' as const) : preview ? ('preview' as const) : ('hidden' as const),
       unlockText: sealed ? `Defeat the guardian of floor ${(m.requiresFloor ?? 1) - 1}` : `Earn ${fmt(unlockAt)} Bones in total`,
       unlockRatio: sealed
@@ -112,8 +128,8 @@ export function buildView(state: GameState) {
       cost: fmt(cost),
       baseCost: fmt(m.baseCost),
       affordable: count > 0 && bones.gte(cost),
-      dpsEach: fmt(unitDps(state, m.id)),
-      dpsTotal: fmt(minionDps(state, m.id)),
+      dpsEach: fmt(unitDps(state, m.id, vsGuardian)),
+      dpsTotal: fmt(minionDps(state, m.id, vsGuardian)),
       nextMilestone: nextMilestone(owned, MINION_MILESTONES),
     };
   });
@@ -133,6 +149,7 @@ export function buildView(state: GameState) {
       id: g.id,
       icon: g.icon,
       name: g.name,
+      eta: eta(cost),
       description: g.description,
       status: revealed ? ('open' as const) : preview ? ('preview' as const) : ('hidden' as const),
       unlockText: `Earn ${fmt(unlockAt)} Bones in total`,
@@ -160,17 +177,24 @@ export function buildView(state: GameState) {
     };
   });
 
-  const upgrades = availableUpgrades(state).map((u) => ({
-    id: u.id,
-    icon: upgradeIcon(u),
-    name: u.name,
-    description: u.description,
-    flavor: u.flavor,
-    cost: fmt(u.cost),
-    affordable: bones.gte(u.cost),
-  }));
+  const upgrades = availableUpgrades(state).map((u) => {
+    const purchased = [...state.upgrades.purchased, u.id];
+    const upgraded = armyDps({ ...state, upgrades: { purchased } }, vsGuardian);
+    const gain = upgraded.sub(currentDps);
+    return {
+      dpsGain: gain.gt(0) ? fmt(gain) : '',
+      id: u.id,
+      icon: upgradeIcon(u),
+      name: u.name,
+      description: u.description,
+      flavor: u.flavor,
+      cost: fmt(u.cost),
+      eta: eta(new Decimal(u.cost)),
+      affordable: bones.gte(u.cost),
+    };
+  });
 
-  const lockedUpgrades = upcomingUpgrades(state, 3).map(({ def, progress }) => ({
+  const lockedUpgrades = upcomingUpgrades(state, 1).map(({ def, progress }) => ({
     id: def.id,
     icon: upgradeIcon(def),
     name: def.name,
@@ -191,7 +215,11 @@ export function buildView(state: GameState) {
   const nextGuardianFloor = boss ? d.floor : Math.ceil(d.floor / 10) * 10;
   const nextGuardian = bossFor(nextGuardianFloor);
 
-  const goals = upcomingUnlocks(state, 3).map(({ id, progress }) => ({
+  const encounter = { ...state, descent: { ...d, floor: nextGuardianFloor } };
+  const guardianDps = armyDps(encounter, true);
+  const guardianHp = enemyMaxHp(nextGuardianFloor);
+  const required = guardianHp.mul((1 - guardianShred(state)) / bossTimerSeconds(encounter) + regenRate(encounter));
+  const goals = upcomingUnlocks(state, 2).map(({ id, progress }) => ({
     id,
     goal: UNLOCKS.find((u) => u.id === id)?.goal ?? id,
     requirement: progress.text,
@@ -222,8 +250,17 @@ export function buildView(state: GameState) {
   const cryptUnlock = UNLOCKS.find((u) => u.id === 'crypt')!;
 
   return {
-    bones: fmt(bones.floor()),
-    income: fmt(totalIncome(state)),
+    bones: fmt(bones.lt(100) ? bones : bones.floor()),
+    income: fmt(state.rift.active ? cryptIncome(state) : income),
+    formation: state.formation,
+    armySize: minions.reduce((sum, m) => sum + m.owned, 0),
+    activeDps: fmt(currentDps),
+    guardianDps: fmt(guardianDps),
+    requiredDps: fmt(required),
+    ready: guardianDps.gte(required),
+    courier: Math.ceil(state.events.courierTime),
+    trophies: state.trophies.map(floor => ({ floor, ...bossFor(floor) })),
+    runs: state.runs.map(r => ({ ...r, time: formatDuration(r.seconds) })),
     dps: fmt(armyDps(state)),
     bossDps: fmt(armyDps(state, true)),
     clickDamage: fmt(clickDamage(state)),
@@ -259,12 +296,11 @@ export function buildView(state: GameState) {
       guardians,
       nextGuardian: { floor: nextGuardianFloor, name: nextGuardian.name, icon: nextGuardian.icon },
     },
-    minions,
-    graveworks,
+    minions: minions.filter(m => m.status !== 'hidden'),
+    graveworks: graveworks.filter(g => g.status !== 'hidden'),
     upgrades,
     lockedUpgrades,
     goals,
-    sealed: SEALED_FEATURES,
     buffs,
     soul: state.events.soul,
     log: state.log as readonly LogEntry[],
@@ -293,7 +329,7 @@ export function buildView(state: GameState) {
     stats: {
       playTime: formatDuration(state.meta.playTimeSeconds),
       lastSavedAt: state.meta.lastSavedAt,
-      lifetimeBones: fmt(lifetime.floor()),
+      lifetimeBones: fmt(lifetime.lt(100) ? lifetime : lifetime.floor()),
       totalKills: fmt(state.stats.totalKills),
       totalClicks: fmt(state.stats.totalClicks),
       bossesDefeated: state.stats.bossesDefeated,

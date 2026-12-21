@@ -39,7 +39,7 @@ html,
 body,
 button,
 .soul,
-.enemy-wrap {
+.strike {
   touch-action: manipulation;
 }
 button,
@@ -610,42 +610,6 @@ button.upgrade:not(:disabled):hover {
 }
 
 /* ---------- Descent ---------- */
-.descent {
-  text-align: center;
-  overflow: hidden;
-  transition:
-    border-color 300ms,
-    box-shadow 300ms;
-}
-.descent.boss {
-  border-color: var(--blood);
-  box-shadow:
-    inset 0 0 60px rgba(176, 42, 55, 0.18),
-    0 0 30px rgba(176, 42, 55, 0.25);
-}
-.descent .panel-title {
-  justify-content: center;
-  border-image: linear-gradient(90deg, transparent, var(--gold-dim), transparent) 1;
-}
-.layer {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--essence);
-  font-family: var(--font-flavor);
-  font-style: italic;
-  font-size: 1rem;
-}
-.floor {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  margin-bottom: 8px;
-}
-.floor strong {
-  font-family: var(--font-ui);
-  font-size: 1.5rem;
-}
-
 .depth {
   margin: 4px 0 14px;
 }
@@ -754,69 +718,6 @@ button.upgrade:not(:disabled):hover {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.enemy-wrap {
-  position: relative;
-  display: inline-block;
-}
-.enemy {
-  display: grid;
-  place-items: center;
-  width: 190px;
-  height: 190px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  color: var(--text);
-  background:
-    radial-gradient(circle at 50% 40%, rgba(162, 122, 224, 0.18), transparent 60%),
-    radial-gradient(circle, #2c1d2c 0%, #120d16 72%);
-  box-shadow:
-    inset 0 -14px 30px rgba(0, 0, 0, 0.6),
-    0 0 0 6px rgba(0, 0, 0, 0.25),
-    0 0 40px rgba(162, 122, 224, 0.12);
-  user-select: none;
-  -webkit-user-select: none;
-  /* No "save image / copy" menu on a long press while tapping fast. */
-  -webkit-touch-callout: none;
-}
-.enemy:hover:not(:disabled) {
-  border-color: var(--essence);
-  background:
-    radial-gradient(circle at 50% 40%, rgba(162, 122, 224, 0.26), transparent 60%),
-    radial-gradient(circle, #2c1d2c 0%, #120d16 72%);
-}
-.enemy-sprite {
-  display: grid;
-  place-items: center;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 10px rgba(233, 225, 207, 0.15));
-}
-.enemy.hit {
-  animation: hit-shake 160ms ease-out;
-}
-.enemy.hit .enemy-sprite {
-  color: #ffb3b3;
-}
-.enemy-boss {
-  width: 210px;
-  height: 210px;
-  border-color: var(--blood);
-  color: #f3d0c8;
-  background:
-    radial-gradient(circle at 50% 40%, rgba(226, 82, 92, 0.22), transparent 60%),
-    radial-gradient(circle, #3a1a20 0%, #140a0e 72%);
-  animation: menace 1.6s ease-in-out infinite;
-}
-.enemy-name {
-  margin-top: 8px;
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-.boss-name {
-  color: #ff9a9a;
-  font-size: 1.1rem;
-}
 .float {
   position: absolute;
   left: calc(50% + var(--dx));
@@ -867,10 +768,6 @@ button.upgrade:not(:disabled):hover {
   gap: 6px;
   margin: 6px 0 0;
 }
-.farm-note {
-  color: #ff9a8a;
-  margin: 6px 0;
-}
 .challenge {
   border-color: var(--blood);
   background: linear-gradient(180deg, #4a1820, #2c0e13);
@@ -888,22 +785,6 @@ button.upgrade:not(:disabled):hover {
   font-family: var(--font-flavor);
   font-style: italic;
   font-size: 1rem;
-}
-.crypt-preview {
-  list-style: none;
-  margin: 12px 0 6px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  color: var(--faint);
-  font-family: var(--font-display);
-  font-size: 0.85rem;
-}
-.crypt-preview li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .gw {
   display: grid;
@@ -1011,49 +892,6 @@ button.upgrade:not(:disabled):hover {
   font-size: 0.78rem;
   color: var(--muted);
 }
-.sealed {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.sealed li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 8px;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  background: rgba(12, 9, 15, 0.5);
-}
-.sealed li > span:last-child {
-  display: grid;
-}
-.sealed-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 50%;
-  color: var(--essence);
-  opacity: 0.55;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--border);
-}
-.sealed-name {
-  font-family: var(--font-display);
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-.sealed-hint {
-  font-family: var(--font-flavor);
-  font-style: italic;
-  font-size: 0.88rem;
-  color: var(--faint);
-}
-
 /* ---------- Chronicle ---------- */
 .chronicle ol {
   list-style: none;
@@ -1196,14 +1034,6 @@ button.upgrade:not(:disabled):hover {
 @keyframes pulse {
   50% {
     opacity: 0.7;
-  }
-}
-@keyframes menace {
-  50% {
-    box-shadow:
-      inset 0 -14px 30px rgba(0, 0, 0, 0.6),
-      0 0 0 6px rgba(0, 0, 0, 0.25),
-      0 0 46px rgba(226, 82, 92, 0.55);
   }
 }
 @keyframes drift {

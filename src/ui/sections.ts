@@ -282,7 +282,7 @@ export function buildFeats(state: GameState) {
   }));
   const n = state.settings.notation;
   return {
-    visible: state.feats.length > 0,
+    visible: state.feats.length > 0 || state.trophies.length > 0,
     earned: state.feats.length,
     total: FEATS.length,
     bonusPercent: Math.round((featMultiplier(state) - 1) * 100),
@@ -290,7 +290,7 @@ export function buildFeats(state: GameState) {
     stats: [
       { label: 'Time played', value: formatDuration(state.meta.playTimeSeconds) },
       { label: 'Deepest floor', value: String(Math.max(state.prestige.bestFloor, state.descent.maxFloor)) },
-      { label: 'Bones earned', value: formatNumber(state.stats.lifetimeBones.floor(), n) },
+      { label: 'Bones earned', value: formatNumber(state.stats.lifetimeBones, n) },
       { label: 'Enemies slain', value: formatNumber(state.stats.totalKills, n) },
       { label: 'Guardians defeated', value: formatNumber(state.stats.bossesDefeated, n) },
       { label: 'Siphons', value: formatNumber(state.stats.totalClicks, n) },

@@ -38,7 +38,7 @@
     if (!confirm('Hard reset deletes your save and its backup. This cannot be undone. Continue?')) return;
     runtime.hardReset();
     exportText = '';
-    message = 'Game reset.';
+    message = runtime.saveFailed ? 'Reset in this tab. Saving failed.' : 'Game reset.';
     refresh();
   }
 </script>

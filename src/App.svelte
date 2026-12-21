@@ -3,7 +3,10 @@
   import { formatDuration, formatNumber } from './engine/format';
   import { buildView } from './ui/viewModel';
   import { frame, refresh } from './ui/frame.svelte';
-  import { feedback } from './ui/feedback.svelte';
+  import DepthTrack from './ui/DepthTrack.svelte';
+  import Sprite from './ui/Sprite.svelte';
+  import { interceptCourier } from './systems/events';
+  import { feedback, toast } from './ui/feedback.svelte';
   import Icon from './ui/Icon.svelte';
   import ArmyPanel from './ui/ArmyPanel.svelte';
   import DescentPanel from './ui/DescentPanel.svelte';
@@ -19,6 +22,27 @@
   import type { Rarity } from './content/loot';
 
   let { runtime }: { runtime: GameRuntime } = $props();
+
+  type Page = 'fight' | 'army' | 'vault';
+  let page = $state<Page>('fight');
+  let journal: HTMLDialogElement;
+  let vault: HTMLElement;
+  let army: HTMLElement;
+  function showPage(next: Page) {
+    page = next;
+    window.scrollTo(0, 0);
+    if (next === 'vault') vault.scrollTop = 0;
+    if (next === 'army') army.scrollTop = 0;
+  }
+  function catchCourier() {
+    const message = interceptCourier(runtime.state);
+    if (message) toast(message);
+    refresh();
+  }
+  const saveFailed = $derived.by(() => {
+    void frame.n;
+    return runtime.saveFailed;
+  });
 
   const view = $derived.by(() => {
     void frame.n;
@@ -56,9 +80,10 @@
   /** Keyboard: Space siphons, 1–9 cast the spells under the enemy, Esc dismisses a hint. */
   function onKey(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (journal?.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
     if (e.code === 'Space') {
+      if (target?.closest('button:not([data-testid="siphon"])')) return;
       e.preventDefault();
       if (!e.repeat) document.querySelector<HTMLButtonElement>('[data-testid="siphon"]')?.click();
     } else if (/^Digit[1-9]$/.test(e.code)) {
@@ -124,10 +149,18 @@
   {/if}
   <div class="resource" title="Bones">
     <Icon name="crossed-bones" size={28} class="resource-icon" />
-    <span class="value" data-testid="bones">{view.bones}</span>
-    <span class="rate">+{view.income}/s</span>
+    <span class="value" data-testid="bones">{view.bones}</span><span class="bone-label">Bones</span>
+    <span class="rate" title="Estimated passive Bones per second">+{view.income}/s</span>
   </div>
+  <span class="attack-stat"><Icon name="sparkling-sabre" size={20}/> {view.activeDps} DPS</span>
+  <button class="journal-button" aria-label="Chronicle, settings and saves" onclick={() => journal.showModal()}>
+    <Icon name="evil-book" size={21} /><span>Journal</span>
+  </button>
 </header>
+
+{#if saveFailed}
+  <div class="banner warn" role="alert">Progress is only in this tab. Export a save from the Journal before leaving.</div>
+{/if}
 
 {#if offline}
   <div class="banner" role="status">
@@ -148,20 +181,46 @@
   </div>
 {/if}
 
-<main class="layout">
-  <ArmyPanel {runtime} {view} />
-  <div class="column center-col">
-    <HintCard {runtime} {hint} />
-    <DescentPanel {runtime} {view} />
-    <Chronicle log={view.log} />
+<main class="layout" data-page={page}>
+  <div class="army-column" bind:this={army}>
+    <ArmyPanel {runtime} {view} />
   </div>
-  <div class="column">
+  <div class="column center-col">
+    <DescentPanel {runtime} {view} />
+    <HintCard {runtime} {hint} />
+    <div class="route">
+      <DepthTrack depth={view.depth} floor={view.floor} />
+    </div>
+    {#if view.log.length}
+      <button class="news" onclick={() => journal.showModal()}><Icon name="evil-book" size={18} /> {view.log[0]?.text}</button>
+    {/if}
+  </div>
+  <div class="vault-column" bind:this={vault}>
     <SidePanel {runtime} {view} />
     <PathAhead {view} />
   </div>
 </main>
 
-<DebugPanel {runtime} {view} />
+<nav class="bottom-nav" aria-label="Game">
+  <button class:active={page === 'fight'} onclick={() => showPage('fight')}><Icon name="stairs" />Fight</button>
+  <button class:active={page === 'army'} onclick={() => showPage('army')}><Icon name="raise-skeleton" />Army
+    {#if view.minions.some(m => m.affordable) || view.upgrades.some(u => u.affordable)}<span class="dot"></span>{/if}
+  </button>
+  <button class:active={page === 'vault'} onclick={() => showPage('vault')}><Icon name="graveyard" />Crypt{view.relics.visible ? ' & gear' : ''}
+    {#if view.relics.unseen}<span class="dot"></span>{/if}
+  </button>
+  <button onclick={() => journal.showModal()}><Icon name="evil-book" />Journal</button>
+</nav>
+<dialog bind:this={journal} aria-label="Journal">
+  <form method="dialog"><button>Close ×</button></form>
+  <DebugPanel {runtime} {view} />
+  <Chronicle log={view.log} />
+</dialog>
+{#if view.courier > 0}
+  <button class="courier" onclick={catchCourier} aria-label="Catch the grave courier">
+    <Sprite art={{sheet:'actors', index:15}} />Catch · {view.courier}s
+  </button>
+{/if}
 
 <SoulOverlay {runtime} soul={view.soul} />
 

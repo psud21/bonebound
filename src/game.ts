@@ -18,6 +18,7 @@ export class GameRuntime {
   readonly loop: GameLoop;
   loadSource: LoadSource = 'new';
   loadError: string | null = null;
+  saveFailed = false;
   offlineSummary: OfflineSummary | null = null;
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -61,7 +62,8 @@ export class GameRuntime {
   }
 
   save(): boolean {
-    return this.store.save(this.state);
+    this.saveFailed = !this.store.save(this.state);
+    return !this.saveFailed;
   }
 
   exportSave(): string {
@@ -73,9 +75,11 @@ export class GameRuntime {
     try {
       const state = decodeSave(text);
       state.meta.lastActiveAt = Date.now(); // no offline gains from importing
+      if (!this.store.save(state)) return 'Could not save the import. Your current game is unchanged.';
       this.state = state;
+      this.saveFailed = false;
+      this.loadError = null;
       this.offlineSummary = null;
-      this.save();
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
@@ -83,6 +87,7 @@ export class GameRuntime {
   }
 
   hardReset(): void {
+    this.loadError = null;
     this.store.clear();
     this.state = createInitialState();
     this.offlineSummary = null;

@@ -178,6 +178,7 @@ export function guardianShred(state: GameState): number {
 /** Multiplier on every Bone gained from any source. */
 export function bonesMultiplier(state: GameState): number {
   let m = upgrades(state).bones;
+  if (state.formation === 'harvest') m *= 1.35;
   m *= pct(state, 'bones') * eliteBones(state) * (covenEffects(state).bones ?? 1) * dreadMultiplier(state);
   if (buffActive(state, 'soulFrenzy')) m *= BUFF_MULTIPLIERS.soulFrenzy;
   return m;

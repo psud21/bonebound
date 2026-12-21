@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { GameView } from './viewModel';
+  import Sprite from './Sprite.svelte';
+  import { guardianArt } from './art';
   import Icon from './Icon.svelte';
 
   let { view }: { view: GameView } = $props();
@@ -15,6 +17,15 @@
     </span>
   </div>
 
+  {#if view.trophies.length}
+    <h3>Guardian trophies · {view.trophies.length}</h3>
+    <div class="trophies">
+      {#each view.trophies as t (t.floor)}
+        <div title={t.name}><Sprite art={guardianArt(t.floor)} />{t.floor}<span>{t.name}</span></div>
+      {/each}
+    </div>
+  {/if}
+  <h3>Feats</h3>
   <ul class="feat-grid">
     {#each f.list as a (a.id)}
       <li class="feat" class:earned={a.earned} title={a.description}>
